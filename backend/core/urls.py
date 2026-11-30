@@ -4,6 +4,8 @@ from django.conf.urls.static import static
 from .views import (
     EquipoListCreateView,
     EquipoDetailView,
+    JornadaListCreateView,
+    JornadaDetailView,
     ParticipanteListCreateView,
     ParticipanteDetailView,
     PartidoRealListCreateView,
@@ -21,6 +23,8 @@ from .views import (
 urlpatterns = [
     path("equipos/", EquipoListCreateView.as_view(), name="equipo-list-create"),
     path("equipos/<int:pk>/", EquipoDetailView.as_view(), name="equipo-detail"),
+    path("jornadas/", JornadaListCreateView.as_view(), name="jornada-list-create"),
+    path("jornadas/<int:pk>/", JornadaDetailView.as_view(), name="jornada-detail"),
 
     path("participantes/", ParticipanteListCreateView.as_view(), name="participante-list-create"),
     path("participantes/<int:participante_id>/pronosticos-dia/<str:fecha>/", EditarPronosticosDiaView.as_view(), name="editar-pronosticos-dia"),

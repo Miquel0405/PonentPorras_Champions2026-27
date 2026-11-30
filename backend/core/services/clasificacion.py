@@ -3,33 +3,57 @@ from django.db.models import Count, Q, Sum
 from ..models import Participante, Pronostico
 
 
-def obtener_clasificacion():
+def obtener_clasificacion(jornada=None, modo=None):
+    filtro_pronosticos = None
+    if jornada is not None:
+        if modo == "jornada":
+            filtro_pronosticos = Q(
+                pronosticos__partido__jornada_id=jornada.pk,
+            )
+        elif modo == "acumulado":
+            filtro_pronosticos = Q(
+                pronosticos__partido__jornada__orden__lte=jornada.orden,
+            )
+
+    def filtro_estado(estado):
+        filtro = Q(pronosticos__estado=estado)
+        if filtro_pronosticos is not None:
+            filtro &= filtro_pronosticos
+        return filtro
+
     participantes = (
         Participante.objects
         .annotate(
-            total_puntos=Sum("pronosticos__puntos", default=0),
-            nb_pronosticos=Count("pronosticos"),
+            total_puntos=Sum(
+                "pronosticos__puntos",
+                filter=filtro_pronosticos,
+                default=0,
+            ),
+            nb_pronosticos=Count(
+                "pronosticos",
+                filter=filtro_pronosticos,
+            ),
             nb_plenos=Count(
                 "pronosticos",
-                filter=Q(
-                    pronosticos__estado=Pronostico.EstadoPorra.ACIERTO_EXACTO
+                filter=filtro_estado(
+                    Pronostico.EstadoPorra.ACIERTO_EXACTO,
                 ),
             ),
             nb_ddg=Count(
                 "pronosticos",
-                filter=Q(
-                    pronosticos__estado=Pronostico.EstadoPorra.DIFERENCIA_GOLES
+                filter=filtro_estado(
+                    Pronostico.EstadoPorra.DIFERENCIA_GOLES,
                 ),
             ),
             nb_1x2=Count(
                 "pronosticos",
-                filter=Q(
-                    pronosticos__estado=Pronostico.EstadoPorra.ACIERTO_1X2
+                filter=filtro_estado(
+                    Pronostico.EstadoPorra.ACIERTO_1X2,
                 ),
             ),
             nb_errores=Count(
                 "pronosticos",
-                filter=Q(pronosticos__estado=Pronostico.EstadoPorra.ERROR),
+                filter=filtro_estado(Pronostico.EstadoPorra.ERROR),
             ),
         )
         .order_by(

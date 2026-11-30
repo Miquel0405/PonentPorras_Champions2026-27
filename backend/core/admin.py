@@ -4,6 +4,7 @@ from django.contrib import admin
 
 from .models import (
     Equipo,
+    Jornada,
     Palmares,
     PartidoReal,
     Participante,
@@ -29,6 +30,7 @@ class PalmaresAdmin(admin.ModelAdmin):
 
 
 admin.site.register(Equipo)
+admin.site.register(Jornada)
 admin.site.register(PartidoReal)
 admin.site.register(Pronostico)
 admin.site.site_header = "Ponent Porras Admin"

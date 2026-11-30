@@ -1,11 +1,15 @@
 from .models_serializers import (
     EquipoSerializer,
+    JornadaSerializer,
     PalmaresSerializer,
     PartidoRealSerializer,
     ParticipanteSerializer,
     PronosticoSerializer,
 )
-from .clasificacion import ClasificacionSerializer
+from .clasificacion import (
+    ClasificacionParametrosSerializer,
+    ClasificacionSerializer,
+)
 from .participante_with_pronos import ParticipanteWithPronosticosSerializer
 from .partido_with_pronos import PartidoRealWithPronosticosSerializer
 from .editar_partido import EditarPartidoCompletoSerializer

@@ -1,8 +1,9 @@
 
 from rest_framework import serializers
 
-from ...models import PartidoReal, Equipo
+from ...models import Jornada, PartidoReal, Equipo
 from .equipo import EquipoSerializer
+from .jornada import JornadaSerializer
 
 ## Base serializer for PartidoReal
 class PartidoRealSerializer(serializers.ModelSerializer):
@@ -21,6 +22,13 @@ class PartidoRealSerializer(serializers.ModelSerializer):
         write_only=True,
     )
 
+    jornada = JornadaSerializer(read_only=True)
+    jornada_id = serializers.PrimaryKeyRelatedField(
+        source="jornada",
+        queryset=Jornada.objects.all(),
+        write_only=True,
+    )
+
     class Meta:
         model = PartidoReal
         fields = [
@@ -30,7 +38,8 @@ class PartidoRealSerializer(serializers.ModelSerializer):
             "equipo_visitante",
             "equipo_visitante_id",
             "fecha",
-            "fase",
+            "jornada",
+            "jornada_id",
             "goles_local",
             "goles_visitante",
         ]

@@ -4,8 +4,13 @@ const api = axios.create({
     baseURL: `${import.meta.env.VITE_API_URL}/api`,
 });
 
-export const getClasificacion = async () => {
-    const response = await api.get("/clasificacion/");
+export const getClasificacion = async (params) => {
+    const response = await api.get("/clasificacion/", { params });
+    return response.data;
+};
+
+export const getJornadas = async () => {
+    const response = await api.get("/jornadas/");
     return response.data;
 };
 

@@ -53,16 +53,20 @@ function Partidos({ partidos }) {
             (a, b) => new Date(a.fecha) - new Date(b.fecha)
         );
 
-        const fases = new Map();
+        const jornadas = new Map();
 
         ordenados.forEach((partido) => {
-            const nombreFase = partido.fase?.trim() || "Sin fase";
+            const { id, nombre, orden } = partido.jornada;
 
-            if (!fases.has(nombreFase)) {
-                fases.set(nombreFase, new Map());
+            if (!jornadas.has(id)) {
+                jornadas.set(id, {
+                    nombre,
+                    orden,
+                    dias: new Map(),
+                });
             }
 
-            const dias = fases.get(nombreFase);
+            const dias = jornadas.get(id).dias;
             const claveDia = obtenerClaveDia(partido.fecha);
 
             if (!dias.has(claveDia)) {
@@ -72,8 +76,9 @@ function Partidos({ partidos }) {
             dias.get(claveDia).push(partido);
         });
 
-        return Array.from(fases.entries()).map(
-            ([nombre, dias]) => ({
+        return Array.from(jornadas.values())
+            .sort((a, b) => a.orden - b.orden)
+            .map(({ nombre, dias }) => ({
                 nombre,
                 dias: Array.from(dias.entries()).map(
                     ([fecha, partidosDelDia]) => ({
@@ -81,8 +86,7 @@ function Partidos({ partidos }) {
                         partidos: partidosDelDia,
                     })
                 ),
-            })
-        );
+            }));
     }, [partidos]);
 
     useEffect(() => {
@@ -113,8 +117,8 @@ function Partidos({ partidos }) {
 
         const partidoProximo = proximos[0];
         const claveDia = obtenerClaveDia(partidoProximo.fecha);
-        const nombreFase = partidoProximo.fase?.trim() || "Sin fase";
-        const claveReferencia = `${nombreFase}__${claveDia}`;
+        const nombreJornada = partidoProximo.jornada.nombre;
+        const claveReferencia = `${nombreJornada}__${claveDia}`;
 
         referenciasDias.current[claveReferencia]?.scrollIntoView({
             behavior: "smooth",
@@ -137,9 +141,9 @@ function Partidos({ partidos }) {
 
     return (
         <Stack spacing={2}>
-            {calendario.map((fase) => (
+            {calendario.map((jornada) => (
                 <Accordion
-                    key={fase.nombre}
+                    key={jornada.nombre}
                     defaultExpanded
                     disableGutters
                     elevation={0}
@@ -175,7 +179,7 @@ function Partidos({ partidos }) {
                                 fontSize: "1rem",
                             }}
                         >
-                            {fase.nombre}
+                            {jornada.nombre}
                         </Typography>
 
                         <Typography
@@ -186,7 +190,7 @@ function Partidos({ partidos }) {
                                 fontSize: "0.8rem",
                             }}
                         >
-                            {fase.dias.reduce(
+                            {jornada.dias.reduce(
                                 (total, dia) => total + dia.partidos.length,
                                 0
                             )}{" "}
@@ -196,9 +200,9 @@ function Partidos({ partidos }) {
 
                     <AccordionDetails sx={{ p: { xs: 1.25, sm: 2 } }}>
                         <Stack spacing={1.5}>
-                            {fase.dias.map((dia) => {
+                            {jornada.dias.map((dia) => {
                                 const claveReferencia =
-                                    `${fase.nombre}__${dia.fecha}`;
+                                    `${jornada.nombre}__${dia.fecha}`;
 
                                 return (
                                     <Box

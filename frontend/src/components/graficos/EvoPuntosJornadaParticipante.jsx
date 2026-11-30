@@ -13,46 +13,49 @@ function obtenerFecha(fecha) {
     return typeof fecha === "string" ? fecha.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] : null;
 }
 
-function etiquetaCorta(jornada) {
-    const coincidencia = jornada.match(/jornada\s+(.+)$/i);
-    return coincidencia ? `J${coincidencia[1]}` : jornada;
-}
-
 function EvoPuntosJornadaParticipante({ participante = {} }) {
     const puntosPorJornada = new Map();
 
     (participante.pronosticos ?? []).forEach((pronostico) => {
         const partido = pronostico.partido;
-        const jornada = partido?.fase?.trim() || "Sin fase";
+        const jornada = partido?.jornada;
+        const nombreJornada = jornada?.nombre || "Sin jornada";
+        const claveJornada = jornada?.id ?? nombreJornada;
         const fecha = obtenerFecha(partido?.fecha);
         const puntos = Number(pronostico.puntos ?? 0);
 
-        if (!puntosPorJornada.has(jornada)) {
-            puntosPorJornada.set(jornada, {
-                jornada,
+        if (!puntosPorJornada.has(claveJornada)) {
+            puntosPorJornada.set(claveJornada, {
+                jornada: jornada?.abreviacion || nombreJornada,
+                nombre: nombreJornada,
+                orden: jornada?.orden ?? Number.MAX_SAFE_INTEGER,
                 fecha,
                 puntos: 0,
             });
         }
 
-        const estadisticas = puntosPorJornada.get(jornada);
+        const estadisticas = puntosPorJornada.get(claveJornada);
         if (fecha && (!estadisticas.fecha || fecha < estadisticas.fecha)) {
             estadisticas.fecha = fecha;
         }
         estadisticas.puntos += Number.isFinite(puntos) ? puntos : 0;
     });
 
-    let puntosAcumulados = 0;
     const jornadasOrdenadas = [...puntosPorJornada.values()].sort(
         (a, b) =>
-            (a.fecha ?? "9999-12-31").localeCompare(b.fecha ?? "9999-12-31") ||
-            a.jornada.localeCompare(b.jornada, "ca")
-    ).map((jornada) => {
-        puntosAcumulados += jornada.puntos;
-        return { ...jornada, puntos: puntosAcumulados };
-    });
+            a.orden - b.orden ||
+            (a.fecha ?? "9999-12-31").localeCompare(b.fecha ?? "9999-12-31")
+    ).reduce((acumuladas, jornada) => {
+        const puntosAnteriores = acumuladas.length > 0
+            ? acumuladas[acumuladas.length - 1].puntos
+            : 0;
+        return [...acumuladas, {
+            ...jornada,
+            puntos: puntosAnteriores + jornada.puntos,
+        }];
+    }, []);
     const datos = jornadasOrdenadas.length > 0
-        ? [{ jornada: "Inici", puntos: 0 }, ...jornadasOrdenadas]
+        ? [{ jornada: "Inici", nombre: "Inici", puntos: 0 }, ...jornadasOrdenadas]
         : [];
 
     return (
@@ -71,7 +74,7 @@ function EvoPuntosJornadaParticipante({ participante = {} }) {
                 <Box
                     role="img"
                     aria-label={`Evolució de punts per jornada: ${datos
-                        .map(({ jornada, puntos }) => `${jornada}: ${puntos} punts acumulats`)
+                        .map(({ nombre, puntos }) => `${nombre}: ${puntos} punts acumulats`)
                         .join(", ")}`}
                 >
                     <ResponsiveContainer width="100%" height={280}>
@@ -82,7 +85,6 @@ function EvoPuntosJornadaParticipante({ participante = {} }) {
                             <CartesianGrid stroke="#E8EDF4" />
                             <XAxis
                                 dataKey="jornada"
-                                tickFormatter={etiquetaCorta}
                                 minTickGap={20}
                             />
                             <YAxis allowDecimals={false} width={32} />

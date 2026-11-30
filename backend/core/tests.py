@@ -2,7 +2,8 @@ from django.test import TestCase
 from django.utils import timezone
 from rest_framework.test import APIClient
 
-from .models import Equipo, PartidoReal, Participante, Pronostico
+from .models import Equipo, Jornada, PartidoReal, Participante, Pronostico
+from .serializers import PartidoRealSerializer
 
 
 class EditarPartidoCompletoTests(TestCase):
@@ -10,10 +11,16 @@ class EditarPartidoCompletoTests(TestCase):
         self.client = APIClient()
         self.equipo_local = Equipo.objects.create(nombre="Local")
         self.equipo_visitante = Equipo.objects.create(nombre="Visitante")
+        self.jornada = Jornada.objects.create(
+            nombre="Jornada 1",
+            orden=1,
+            abreviacion="J1",
+        )
         self.partido = PartidoReal.objects.create(
             equipo_local=self.equipo_local,
             equipo_visitante=self.equipo_visitante,
             fecha=timezone.now(),
+            jornada=self.jornada,
             goles_local=1,
             goles_visitante=0,
         )
@@ -199,6 +206,7 @@ class EditarPartidoCompletoTests(TestCase):
             equipo_local=self.equipo_visitante,
             equipo_visitante=Equipo.objects.create(nombre="Otro"),
             fecha=self.partido.fecha,
+            jornada=self.jornada,
             goles_local=None,
             goles_visitante=None,
         )
@@ -247,6 +255,121 @@ class EditarPartidoCompletoTests(TestCase):
         self.assertEqual(pronosticos_response.status_code, 200)
         self.assertEqual(len(partidos_response.data), 1)
         self.assertEqual(len(pronosticos_response.data), 2)
+
+    def test_jornadas_se_listan_por_orden_y_se_incluyen_en_partidos(self):
+        Jornada.objects.create(
+            nombre="Jornada 2",
+            orden=2,
+            abreviacion="J2",
+        )
+
+        jornadas_response = self.client.get("/api/jornadas/")
+        partido_response = self.client.get(f"/api/partidos/{self.partido.pk}/")
+
+        self.assertEqual(jornadas_response.status_code, 200)
+        self.assertEqual(
+            [jornada["abreviacion"] for jornada in jornadas_response.data],
+            ["J1", "J2"],
+        )
+        self.assertEqual(partido_response.status_code, 200)
+        self.assertEqual(
+            partido_response.data["jornada"],
+            {
+                "id": self.jornada.pk,
+                "nombre": "Jornada 1",
+                "orden": 1,
+                "abreviacion": "J1",
+            },
+        )
+
+    def test_crear_partido_requiere_jornada(self):
+        datos_partido = {
+            "equipo_local_id": self.equipo_local.pk,
+            "equipo_visitante_id": self.equipo_visitante.pk,
+            "fecha": timezone.now().isoformat(),
+            "goles_local": None,
+            "goles_visitante": None,
+        }
+
+        serializer_sin_jornada = PartidoRealSerializer(data=datos_partido)
+        self.assertFalse(serializer_sin_jornada.is_valid())
+        self.assertIn("jornada_id", serializer_sin_jornada.errors)
+
+        serializer_con_jornada = PartidoRealSerializer(
+            data={**datos_partido, "jornada_id": self.jornada.pk}
+        )
+        self.assertTrue(serializer_con_jornada.is_valid(), serializer_con_jornada.errors)
+
+    def test_clasificacion_filtra_jornada_y_acumula_hasta_ella(self):
+        jornada_dos = Jornada.objects.create(
+            nombre="Jornada 2",
+            orden=2,
+            abreviacion="J2",
+        )
+        partido_jornada_dos = PartidoReal.objects.create(
+            equipo_local=self.equipo_local,
+            equipo_visitante=self.equipo_visitante,
+            fecha=timezone.now(),
+            jornada=jornada_dos,
+            goles_local=2,
+            goles_visitante=0,
+        )
+        Pronostico.objects.create(
+            partido=partido_jornada_dos,
+            participante=self.participante_actual,
+            goles_local=2,
+            goles_visitante=0,
+        )
+        Pronostico.objects.create(
+            partido=partido_jornada_dos,
+            participante=self.participante_borrado,
+            goles_local=1,
+            goles_visitante=0,
+        )
+
+        jornada_response = self.client.get(
+            "/api/clasificacion/",
+            {"jornada": jornada_dos.pk, "modo": "jornada"},
+        )
+        acumulada_response = self.client.get(
+            "/api/clasificacion/",
+            {"jornada": jornada_dos.pk, "modo": "acumulado"},
+        )
+
+        self.assertEqual(jornada_response.status_code, 200)
+        self.assertEqual(acumulada_response.status_code, 200)
+        puntos_jornada = {
+            entry["participante"]: entry["puntos"]
+            for entry in jornada_response.data
+        }
+        puntos_acumulados = {
+            entry["participante"]: entry["puntos"]
+            for entry in acumulada_response.data
+        }
+        self.assertEqual(puntos_jornada[self.participante_actual.pk], 3)
+        self.assertEqual(puntos_jornada[self.participante_borrado.pk], 1)
+        self.assertEqual(puntos_jornada[self.participante_nuevo.pk], 0)
+        self.assertEqual(puntos_acumulados[self.participante_actual.pk], 6)
+        self.assertEqual(puntos_acumulados[self.participante_borrado.pk], 1)
+        self.assertEqual(puntos_acumulados[self.participante_nuevo.pk], 0)
+
+    def test_clasificacion_rechaza_parametros_incompletos_o_invalidos(self):
+        response_sin_modo = self.client.get(
+            "/api/clasificacion/",
+            {"jornada": self.jornada.pk},
+        )
+        response_con_modo_invalido = self.client.get(
+            "/api/clasificacion/",
+            {"jornada": self.jornada.pk, "modo": "global"},
+        )
+        response_con_jornada_inexistente = self.client.get(
+            "/api/clasificacion/",
+            {"jornada": 99999, "modo": "jornada"},
+        )
+
+        self.assertEqual(response_sin_modo.status_code, 400)
+        self.assertEqual(response_con_modo_invalido.status_code, 400)
+        self.assertEqual(response_con_jornada_inexistente.status_code, 400)
 
     def test_actualiza_resultados_del_dia_y_recalcula_porras(self):
         fecha = self.partido.fecha.date().isoformat()
