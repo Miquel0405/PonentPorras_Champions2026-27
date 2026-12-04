@@ -9,6 +9,8 @@ import {
 } from "@mui/material";
 
 import EmojiEventsIcon from "@mui/icons-material/EmojiEvents";
+import ArrowDownwardIcon from "@mui/icons-material/ArrowDownward";
+import ArrowUpwardIcon from "@mui/icons-material/ArrowUpward";
 import { useNavigate } from "react-router-dom";
 
 const estilosPosicion = {
@@ -32,7 +34,7 @@ const estilosPosicion = {
     },
 };
 
-function ParticipanteCard({ participante, posicion }) {
+function ParticipanteCard({ participante, posicion, cambioPosicion = null }) {
     const navigate = useNavigate();
     const estilo = estilosPosicion[posicion];
 
@@ -121,7 +123,69 @@ function ParticipanteCard({ participante, posicion }) {
                             </Typography>
                         </Box>
 
-                        <Stack direction="row" alignItems="baseline" spacing={0.5}>
+                        <Stack
+                            direction="row"
+                            alignItems="center"
+                            spacing={{ xs: 0.5, sm: 1 }}
+                        >
+                            {cambioPosicion !== null && (
+                                <Stack
+                                    direction="row"
+                                    alignItems="center"
+                                    spacing={0.25}
+                                    aria-label={
+                                        cambioPosicion > 0
+                                            ? `Ha pujat ${cambioPosicion} posicions`
+                                            : cambioPosicion < 0
+                                                ? `Ha baixat ${Math.abs(cambioPosicion)} posicions`
+                                                : "No ha variat de posició"
+                                    }
+                                    sx={{
+                                        color: cambioPosicion > 0
+                                            ? "#2E7D32"
+                                            : cambioPosicion < 0
+                                                ? "#D32F2F"
+                                                : "#6B7280",
+                                        fontSize: { xs: "0.75rem", sm: "0.85rem" },
+                                        fontWeight: 800,
+                                        whiteSpace: "nowrap",
+                                    }}
+                                >
+                                    <Typography
+                                        component="span"
+                                        sx={{
+                                            color: "inherit",
+                                            fontSize: "inherit",
+                                            fontWeight: "inherit",
+                                        }}
+                                    >
+                                        {Math.abs(cambioPosicion)}
+                                    </Typography>
+                                    {cambioPosicion > 0 ? (
+                                        <ArrowUpwardIcon
+                                            aria-hidden="true"
+                                            sx={{ fontSize: { xs: 14, sm: 16 } }}
+                                        />
+                                    ) : cambioPosicion < 0 ? (
+                                        <ArrowDownwardIcon
+                                            aria-hidden="true"
+                                            sx={{ fontSize: { xs: 14, sm: 16 } }}
+                                        />
+                                    ) : (
+                                        <Typography
+                                            component="span"
+                                            aria-hidden="true"
+                                            sx={{
+                                                color: "inherit",
+                                                fontSize: "inherit",
+                                                fontWeight: "inherit",
+                                            }}
+                                        >
+                                            =
+                                        </Typography>
+                                    )}
+                                </Stack>
+                            )}
                             <Typography
                                 sx={{
                                     color: "#123C82",

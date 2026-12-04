@@ -1,6 +1,9 @@
 import {
+    Alert,
+    Button,
     Box,
     CircularProgress,
+    Snackbar,
     Stack,
     Tab,
     Tabs,
@@ -10,6 +13,7 @@ import {
 } from "@mui/material";
 
 import { useEffect, useState } from "react";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 
 import { getClasificacion, getJornadas, getPartidos } from "../../api/api";
 import ParticipanteCard from "../participantes/ParticipanteCard";
@@ -22,6 +26,7 @@ function Clasificacion() {
     const [jornadasCargadas, setJornadasCargadas] = useState(false);
     const [errorJornadas, setErrorJornadas] = useState(null);
     const [errorClasificacion, setErrorClasificacion] = useState(null);
+    const [notificacionCopia, setNotificacionCopia] = useState(null);
 
     useEffect(() => {
         let activo = true;
@@ -75,13 +80,30 @@ function Clasificacion() {
         const claveConsulta = jornadaActiva === "global"
             ? "global"
             : `${jornadaActiva}-${modo}`;
+        const indiceJornada = jornadas.findIndex(
+            (jornada) => String(jornada.id) === jornadaActiva
+        );
+        const jornadaAnterior = indiceJornada > 0
+            ? jornadas[indiceJornada - 1]
+            : null;
+        const consultas = [getClasificacion(parametros)];
 
-        getClasificacion(parametros)
-            .then((data) => {
+        if (modo === "acumulado" && jornadaAnterior) {
+            consultas.push(
+                getClasificacion({
+                    jornada: jornadaAnterior.id,
+                    modo: "acumulado",
+                })
+            );
+        }
+
+        Promise.all(consultas)
+            .then(([data, clasificacionAnterior]) => {
                 if (activo) {
                     setResultadoClasificacion({
                         clave: claveConsulta,
                         datos: data,
+                        clasificacionAnterior: clasificacionAnterior ?? null,
                     });
                 }
             })
@@ -125,9 +147,85 @@ function Clasificacion() {
     const clasificacion = resultadoClasificacion?.clave === claveConsulta
         ? resultadoClasificacion.datos
         : null;
+    const clasificacionAnterior =
+        resultadoClasificacion?.clave === claveConsulta
+            ? resultadoClasificacion.clasificacionAnterior
+            : null;
+    const posicionesAnteriores = new Map(
+        (clasificacionAnterior ?? []).map((participante, index) => [
+            participante.participante,
+            index + 1,
+        ])
+    );
+    const mostrarCambiosPosicion =
+        modo === "acumulado" &&
+        jornadaActiva !== "global" &&
+        clasificacionAnterior !== null;
     const errorActual = errorClasificacion?.clave === claveConsulta
         ? errorClasificacion.mensaje
         : null;
+
+    const copiarClasificacion = async () => {
+        const filas = clasificacion.map((participante, index) => {
+            let variacion = null;
+            if (
+                modo === "acumulado" &&
+                mostrarCambiosPosicion &&
+                posicionesAnteriores.has(participante.participante)
+            ) {
+                const cambioPosicion =
+                    posicionesAnteriores.get(participante.participante) -
+                    (index + 1);
+                const indicador = cambioPosicion > 0
+                    ? "⬆️"
+                    : cambioPosicion < 0
+                        ? "⬇️"
+                        : "=";
+                variacion = `_[${Math.abs(cambioPosicion)}${indicador}]_`;
+            }
+
+            return {
+                encabezado: `*${index + 1} ${participante.nombre}*   ${participante.puntos ?? 0} pts`,
+                estadisticas: `${participante.nb_plenos ?? 0}✅ | ${participante.nb_ddg ?? 0}☑️ | ${participante.nb_1x2 ?? 0}✔️ | ${participante.nb_errores ?? 0}❌`,
+                variacion,
+            };
+        });
+        const anchoEstadisticas = Math.max(
+            ...filas.map(({ estadisticas }) => estadisticas.length)
+        );
+        const texto = filas
+            .map(({ encabezado, estadisticas, variacion }) => {
+                const linea =
+                    `${encabezado}\n   ` +
+                    `_(${estadisticas.padEnd(anchoEstadisticas)})_`;
+
+                if (variacion !== null) {
+                    return `${linea}   ${variacion}`;
+                }
+
+                return linea;
+            })
+            .join("\n");
+        const titulo = jornadaSeleccionada
+            ? modo === "acumulado"
+                ? `Classificació acumulada post jornada ${jornadaSeleccionada.abreviacion}`
+                : `Classificació jornada ${jornadaSeleccionada.abreviacion}`
+            : "Classificació acumulada";
+
+        try {
+            await navigator.clipboard.writeText(`${titulo}\n\n${texto}`);
+            setNotificacionCopia({
+                tipo: "success",
+                mensaje: "Classificació copiada al portapapers.",
+            });
+        } catch (error) {
+            console.error(error);
+            setNotificacionCopia({
+                tipo: "error",
+                mensaje: "No s'ha pogut copiar la classificació.",
+            });
+        }
+    };
 
     return (
         <Box>
@@ -245,17 +343,62 @@ function Clasificacion() {
                         Encara no hi ha participants en aquesta porra.
                     </Typography>
                 ) : (
-                    <Stack spacing={1.5}>
-                        {clasificacion.map((participante, index) => (
-                            <ParticipanteCard
-                                key={participante.participante}
-                                participante={participante}
-                                posicion={index + 1}
-                            />
-                        ))}
-                    </Stack>
+                    <>
+                        <Box
+                            sx={{
+                                display: "flex",
+                                justifyContent: "flex-end",
+                                mb: 1,
+                            }}
+                        >
+                            <Button
+                                onClick={copiarClasificacion}
+                                startIcon={<ContentCopyIcon />}
+                                variant="outlined"
+                                size="small"
+                            >
+                                Copiar
+                            </Button>
+                        </Box>
+                        <Stack spacing={1.5}>
+                            {clasificacion.map((participante, index) => (
+                                <ParticipanteCard
+                                    key={participante.participante}
+                                    participante={participante}
+                                    posicion={index + 1}
+                                    cambioPosicion={
+                                        mostrarCambiosPosicion
+                                            ? posicionesAnteriores.has(
+                                                participante.participante
+                                            )
+                                                ? posicionesAnteriores.get(
+                                                    participante.participante
+                                                ) - (index + 1)
+                                                : null
+                                            : null
+                                    }
+                                />
+                            ))}
+                        </Stack>
+                    </>
                 )}
             </Box>
+            <Snackbar
+                open={notificacionCopia !== null}
+                autoHideDuration={4000}
+                onClose={() => setNotificacionCopia(null)}
+            >
+                {notificacionCopia && (
+                    <Alert
+                        onClose={() => setNotificacionCopia(null)}
+                        severity={notificacionCopia.tipo}
+                        variant="filled"
+                        sx={{ width: "100%" }}
+                    >
+                        {notificacionCopia.mensaje}
+                    </Alert>
+                )}
+            </Snackbar>
         </Box>
     );
 }
