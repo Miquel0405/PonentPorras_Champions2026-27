@@ -37,6 +37,7 @@ class PartidoRealDetailView(generics.RetrieveUpdateDestroyAPIView):
     queryset = PartidoReal.objects.select_related(
         "equipo_local",
         "equipo_visitante",
+        "jornada",
     ).prefetch_related(
         "pronosticos__participante",
     )

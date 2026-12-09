@@ -1,24 +1,22 @@
 # Notes de versió
-## [1.2.0] — [24/11/2026]
+## [1.3.0] — [09/12/2026]
 
 ---
 
 ### Resum
 
-Arriba la nova versió de la Ponent Porras Web amb novetats que afecten les estadístiques pròpies de cada participant de la competició.
+Nova jornada de Champions acompanyada d'una nova actualització de la Ponent Porras Web. Aquest cop l'actualització està centrada en la pàgina de classificació i en altres funcionalitats relacionades.
 
 ### Nou contingut
-
-- Gràfic de distribució dels resultats de les porres: mostra la distribució de plenos, diferències de gols (DDG), encerts 1x2 i errors en el total de les porres fetes pel participant.
-- Gràfic de distribució de punts obtinguts: mostra com es distribueixen els punts del participant (Quin percentatge dels punts ve dels plenos, quin de les diferències de gol i quin dels encerts 1x2).
-- Gràfics d'evolució de punts per jornada i per dia.
-- Taula d'equips: taula completa amb tots els equips i els punts obtinguts pel participant en els partits de cada equip (ordenats de més a menys punts).
-- Millors i pitjors (nova secció dins d'"Informació"): mostra el/la millor i pitjor equip, jornada i dia del participant amb el respectiu nombre de punts i partits.
-- Palmarès: alguns participants tenen una secció extra dins d'"Informació" recordant els mèrits aconseguits en les competicions anteriors (aplica als primers, segons i tercers classificats de la Ponent Porras de la Champions 2025-2026 i del Mundial 2026).
+- Classificació per jornada: permet veure la classificació d'una sola jornada (tenint en compte únicament els partits de la jornada seleccionada)
+- Classificació acumulada per jornada: permet veure l'estat de la classificació després de cada jornada.
+- Icones d'evolució en classificació acumulada: es mostren els canvis de posició amb icones (pujades/baixades) respecte a la jornada anterior.
+- Botó copiar classificació: permet copiar la classificació seleccionada al portapapers en un format compatible per compartir-ho per WhatsApp.
+- Gràfic d'evolució de la posició en la classificació acumulada després de cada jornada.
+- Gràfic d'evolució de la posició en la classificació per a cada jornada independent.
 
 ### Canvis
 
-- Algunes targetes de partits s'han reorganitzat per adaptar-se millor a les pantalles petites (dispositius mòbils).
-- S'han canviat alguns botons per a facilitar la navegació.
+- Els gràfics d'evolució de punts per jornada/dia afegeixen una nova línia de referència mostrant la tendència / la mitjana dels punts de tots els participants en el larg de les jornades/dies. 
 
-I ja estaria per ara socis. Més pròximament. 
+I això seria el més destacat de moment. Pròximament noves actualitzacions ja començant a preparar la fase d'eliminatòries. Un cop més, sentiu-vos lliures de proposar idees del que voldríeu veure. Visca el porrisme.

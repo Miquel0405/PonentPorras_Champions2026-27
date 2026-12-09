@@ -59,7 +59,7 @@ function ParticipanteInfo({ participante }) {
                 .map((equipo) => [equipo.id, equipo])
         );
 
-        const jornada = partido?.fase?.trim() || "Sin fase";
+        const jornada = partido?.jornada?.nombre || "Sin jornada";
         if (!puntosPorJornada.has(jornada)) {
             puntosPorJornada.set(jornada, {
                 jornada,
@@ -82,9 +82,9 @@ function ParticipanteInfo({ participante }) {
             }
 
             const estadisticasDia = puntosPorDia.get(dia);
-            const fase = partido.fase?.trim() || "Sin fase";
-            if (!estadisticasDia.fases.includes(fase)) {
-                estadisticasDia.fases.push(fase);
+            const nombreJornada = partido.jornada.nombre;
+            if (!estadisticasDia.fases.includes(nombreJornada)) {
+                estadisticasDia.fases.push(nombreJornada);
             }
             estadisticasDia.puntos += Number.isFinite(puntos) ? puntos : 0;
             estadisticasDia.pronosticos += 1;

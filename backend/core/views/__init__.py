@@ -1,6 +1,8 @@
 from .models_crud import (
     EquipoListCreateView,
     EquipoDetailView,
+    JornadaListCreateView,
+    JornadaDetailView,
     PartidoRealListCreateView,
     PartidoRealDetailView,
     EditarPartidoCompletoView,

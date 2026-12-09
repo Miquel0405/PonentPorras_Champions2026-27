@@ -1,5 +1,14 @@
 from rest_framework import serializers
 
+from ..models import Jornada
+
+
+class ClasificacionParametrosSerializer(serializers.Serializer):
+    jornada = serializers.PrimaryKeyRelatedField(
+        queryset=Jornada.objects.all(),
+    )
+    modo = serializers.ChoiceField(choices=("jornada", "acumulado"))
+
 
 class ClasificacionSerializer(serializers.Serializer):
     participante = serializers.IntegerField()

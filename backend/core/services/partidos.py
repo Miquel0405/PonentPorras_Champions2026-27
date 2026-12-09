@@ -10,6 +10,7 @@ def queryset_partidos():
     return PartidoReal.objects.select_related(
         "equipo_local",
         "equipo_visitante",
+        "jornada",
     )
 
 def inicio_dia(fecha):

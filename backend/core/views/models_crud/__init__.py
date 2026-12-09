@@ -1,4 +1,5 @@
 from .equipo import EquipoListCreateView, EquipoDetailView
+from .jornada import JornadaListCreateView, JornadaDetailView
 from .partido_real import (
     EditarPartidoCompletoView,
     EditarResultadosDiaView,

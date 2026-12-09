@@ -1,6 +1,8 @@
+import { useEffect, useState } from "react";
 import { Box, Typography } from "@mui/material";
 import {
     CartesianGrid,
+    Legend,
     Line,
     LineChart,
     ResponsiveContainer,
@@ -8,51 +10,118 @@ import {
     XAxis,
     YAxis,
 } from "recharts";
+import { getPronosticos } from "../../api/api";
 
 function obtenerFecha(fecha) {
     return typeof fecha === "string" ? fecha.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] : null;
 }
 
-function etiquetaCorta(jornada) {
-    const coincidencia = jornada.match(/jornada\s+(.+)$/i);
-    return coincidencia ? `J${coincidencia[1]}` : jornada;
-}
-
 function EvoPuntosJornadaParticipante({ participante = {} }) {
-    const puntosPorJornada = new Map();
+    const [pronosticosGlobales, setPronosticosGlobales] = useState(null);
+    const [errorMedia, setErrorMedia] = useState(false);
 
-    (participante.pronosticos ?? []).forEach((pronostico) => {
+    useEffect(() => {
+        let activo = true;
+
+        getPronosticos()
+            .then((pronosticos) => {
+                if (!Array.isArray(pronosticos)) {
+                    throw new Error("La respuesta de pronósticos no es válida.");
+                }
+                if (activo) {
+                    setPronosticosGlobales(pronosticos);
+                }
+            })
+            .catch((error) => {
+                console.error(error);
+                if (activo) {
+                    setErrorMedia(true);
+                }
+            });
+
+        return () => {
+            activo = false;
+        };
+    }, []);
+
+    const datosPorJornada = new Map();
+    const obtenerDatosJornada = (pronostico) => {
         const partido = pronostico.partido;
-        const jornada = partido?.fase?.trim() || "Sin fase";
-        const fecha = obtenerFecha(partido?.fecha);
-        const puntos = Number(pronostico.puntos ?? 0);
+        const jornada = partido?.jornada;
+        const nombreJornada = jornada?.nombre || "Sin jornada";
+        const claveJornada = jornada?.id ?? nombreJornada;
 
-        if (!puntosPorJornada.has(jornada)) {
-            puntosPorJornada.set(jornada, {
-                jornada,
-                fecha,
-                puntos: 0,
+        if (!datosPorJornada.has(claveJornada)) {
+            datosPorJornada.set(claveJornada, {
+                jornada: jornada?.abreviacion || nombreJornada,
+                nombre: nombreJornada,
+                orden: jornada?.orden ?? Number.MAX_SAFE_INTEGER,
+                fecha: obtenerFecha(partido?.fecha),
+                puntosParticipante: 0,
+                puntosMedios: 0,
             });
         }
 
-        const estadisticas = puntosPorJornada.get(jornada);
+        const estadisticas = datosPorJornada.get(claveJornada);
+        const fecha = obtenerFecha(partido?.fecha);
         if (fecha && (!estadisticas.fecha || fecha < estadisticas.fecha)) {
             estadisticas.fecha = fecha;
         }
-        estadisticas.puntos += Number.isFinite(puntos) ? puntos : 0;
+        return estadisticas;
+    };
+
+    (participante.pronosticos ?? []).forEach((pronostico) => {
+        const estadisticas = obtenerDatosJornada(pronostico);
+        const puntos = Number(pronostico.puntos ?? 0);
+        estadisticas.puntosParticipante += Number.isFinite(puntos) ? puntos : 0;
     });
 
-    let puntosAcumulados = 0;
-    const jornadasOrdenadas = [...puntosPorJornada.values()].sort(
-        (a, b) =>
-            (a.fecha ?? "9999-12-31").localeCompare(b.fecha ?? "9999-12-31") ||
-            a.jornada.localeCompare(b.jornada, "ca")
-    ).map((jornada) => {
-        puntosAcumulados += jornada.puntos;
-        return { ...jornada, puntos: puntosAcumulados };
+    const puntosPorPartido = new Map();
+    (pronosticosGlobales ?? []).forEach((pronostico) => {
+        const partido = pronostico.partido;
+        if (partido?.id == null) {
+            return;
+        }
+
+        const estadisticas = obtenerDatosJornada(pronostico);
+        const puntos = Number(pronostico.puntos ?? 0);
+        const total = puntosPorPartido.get(partido.id) ?? {
+            puntos: 0,
+            pronosticos: 0,
+            estadisticas,
+        };
+        total.puntos += Number.isFinite(puntos) ? puntos : 0;
+        total.pronosticos += 1;
+        puntosPorPartido.set(partido.id, total);
     });
-    const datos = jornadasOrdenadas.length > 0
-        ? [{ jornada: "Inici", puntos: 0 }, ...jornadasOrdenadas]
+
+    puntosPorPartido.forEach(({ puntos, pronosticos, estadisticas }) => {
+        estadisticas.puntosMedios += Math.round(puntos / pronosticos);
+    });
+
+    const jornadasOrdenadas = [...datosPorJornada.values()].sort(
+        (a, b) =>
+            a.orden - b.orden ||
+            (a.fecha ?? "9999-12-31").localeCompare(b.fecha ?? "9999-12-31")
+    );
+    let puntosAcumulados = 0;
+    let mediaAcumulada = 0;
+    const jornadasConAcumulados = jornadasOrdenadas.map((jornada) => {
+        puntosAcumulados += jornada.puntosParticipante;
+        mediaAcumulada += jornada.puntosMedios;
+        return {
+            ...jornada,
+            puntos: puntosAcumulados,
+            media: pronosticosGlobales === null ? null : mediaAcumulada,
+        };
+    });
+    const datos = jornadasConAcumulados.length > 0
+        ? [{
+            jornada: "Inici",
+            nombre: "Inici",
+            puntos: 0,
+            media: 0,
+        }, ...jornadasConAcumulados]
         : [];
 
     return (
@@ -71,7 +140,11 @@ function EvoPuntosJornadaParticipante({ participante = {} }) {
                 <Box
                     role="img"
                     aria-label={`Evolució de punts per jornada: ${datos
-                        .map(({ jornada, puntos }) => `${jornada}: ${puntos} punts acumulats`)
+                        .map(({ nombre, puntos, media }) =>
+                            `${nombre}: ${puntos} punts acumulats${
+                                media === null ? "" : `, mitjana ${media}`
+                            }`
+                        )
                         .join(", ")}`}
                 >
                     <ResponsiveContainer width="100%" height={280}>
@@ -82,19 +155,31 @@ function EvoPuntosJornadaParticipante({ participante = {} }) {
                             <CartesianGrid stroke="#E8EDF4" />
                             <XAxis
                                 dataKey="jornada"
-                                tickFormatter={etiquetaCorta}
                                 minTickGap={20}
                             />
                             <YAxis allowDecimals={false} width={32} />
                             <Tooltip
                                 labelFormatter={(jornada) => jornada}
-                                formatter={(value) => [`${value} punts`, "Punts acumulats"]}
+                                formatter={(value, name) => [
+                                    `${Number(value).toFixed(0)} punts`,
+                                    name,
+                                ]}
                             />
+                            <Legend />
                             <Line
                                 type="monotone"
                                 dataKey="puntos"
-                                name="Punts acumulats"
+                                name="Participant"
                                 stroke="#123C82"
+                                strokeWidth={2}
+                                dot={{ r: 3 }}
+                                activeDot={{ r: 5 }}
+                            />
+                            <Line
+                                type="monotone"
+                                dataKey="media"
+                                name="Tendència/mitjana"
+                                stroke="#D89B22"
                                 strokeWidth={2}
                                 dot={{ r: 3 }}
                                 activeDot={{ r: 5 }}
@@ -102,6 +187,11 @@ function EvoPuntosJornadaParticipante({ participante = {} }) {
                         </LineChart>
                     </ResponsiveContainer>
                 </Box>
+            )}
+            {errorMedia && (
+                <Typography sx={{ mt: 1, color: "#B42318" }} role="alert">
+                    No s'ha pogut carregar la mitjana de tots els participants.
+                </Typography>
             )}
         </Box>
     );

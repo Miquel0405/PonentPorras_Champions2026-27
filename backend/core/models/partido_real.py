@@ -7,7 +7,11 @@ class PartidoReal(models.Model):
     equipo_visitante = models.ForeignKey(Equipo, on_delete=models.CASCADE, related_name='partidos_visitante')
 
     fecha = models.DateTimeField()
-    fase = models.CharField(max_length=50, null=True, blank=True)
+    jornada = models.ForeignKey(
+        "Jornada",
+        on_delete=models.PROTECT,
+        related_name="partidos",
+    )
     goles_local = models.PositiveIntegerField(null=True, blank=True)
     goles_visitante = models.PositiveIntegerField(null=True, blank=True)
 
