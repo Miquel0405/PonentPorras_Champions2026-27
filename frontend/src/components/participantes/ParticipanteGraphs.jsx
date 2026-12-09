@@ -3,7 +3,8 @@ import DistribResultadosParticipante from "../graficos/DistribResultadosParticip
 import DistribPuntosParticipante from "../graficos/DistribPuntosParticipante";
 import EvoPuntosDiaParticipante from "../graficos/EvoPuntosDiaParticipante";
 import EvoPuntosJornadaParticipante from "../graficos/EvoPuntosJornadaParticipante";
-
+import EvoClasificacionJornadaParticipante from "../graficos/EvoClasificacionJornadaParticipante";
+import EvoClasificacionJornadaAcumuladaParticipante from "../graficos/EvoClasificacionJornadaAcumuladaParticipante";
 function ParticipanteGraphs({ participante }) {
     const gruposGraficos = [
         {
@@ -30,6 +31,14 @@ function ParticipanteGraphs({ participante }) {
                 />,
                 <EvoPuntosJornadaParticipante
                     key="evolucio-jornades"
+                    participante={participante}
+                />,
+                <EvoClasificacionJornadaAcumuladaParticipante
+                    key="evolucio-classificacio-acumulada"
+                    participante={participante}
+                />,
+                <EvoClasificacionJornadaParticipante
+                    key="evolucio-classificacio"
                     participante={participante}
                 />,
             ],
