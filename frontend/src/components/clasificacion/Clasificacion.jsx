@@ -50,9 +50,7 @@ function Clasificacion() {
 
                 setJornadas(jornadasJugadas);
                 setJornadaActiva(
-                    jornadasJugadas.length > 0
-                        ? String(jornadasJugadas[jornadasJugadas.length - 1].id)
-                        : "global"
+                    "global"
                 );
             })
             .catch((error) => {
